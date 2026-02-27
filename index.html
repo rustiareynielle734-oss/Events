@@ -1,0 +1,543 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>EventHub — Portal</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#0b0c0f;--surface:#13141a;--surface2:#1a1c25;--border:#252735;
+  --text:#eeeef5;--muted:#5c5f7a;
+  --accent-admin:#e03c5a;--accent-faculty:#22c78e;--accent-student:#5b7cf6;
+  --accent:#5b7cf6;--r:10px;--success:#22c78e;--warning:#f59e0b;--danger:#f43f5e;
+}
+*{margin:0;padding:0;box-sizing:border-box;}
+html,body{height:100%;overflow:hidden;}
+body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text);}
+
+/* ─── LOGIN ─── */
+#login-screen{
+  position:fixed;inset:0;z-index:9999;
+  display:flex;align-items:center;justify-content:center;
+  background:var(--bg);
+  background-image:radial-gradient(ellipse 60% 50% at 20% 30%,rgba(91,124,246,.12),transparent),
+    radial-gradient(ellipse 50% 40% at 80% 70%,rgba(34,199,142,.08),transparent);
+  overflow-y:auto;
+  -webkit-overflow-scrolling:touch;
+}
+#login-screen.hidden{display:none !important;}
+
+.auth-box{
+  background:var(--surface);border:1px solid var(--border);border-radius:20px;
+  width:440px;max-width:calc(100vw - 32px);
+  padding:44px 40px;box-shadow:0 40px 100px rgba(0,0,0,.6);
+  position:relative;z-index:1;
+  flex-shrink:0;
+  margin:16px auto;
+}
+.auth-logo{font-family:'JetBrains Mono',monospace;font-size:22px;color:var(--text);margin-bottom:4px;}
+.auth-logo span{color:var(--accent-student);}
+.auth-sub{color:var(--muted);font-size:12px;margin-bottom:30px;}
+
+.auth-tabs{display:flex;background:var(--surface2);border-radius:8px;padding:3px;margin-bottom:26px;gap:3px;}
+.auth-tab{flex:1;text-align:center;padding:9px;border-radius:6px;font-size:12px;font-weight:700;cursor:pointer;color:var(--muted);transition:all .2s;letter-spacing:.3px;}
+.auth-tab.active{background:var(--surface);color:var(--text);box-shadow:0 1px 4px rgba(0,0,0,.4);}
+
+.role-pick{display:flex;gap:10px;margin-bottom:18px;}
+.rp-card{flex:1;border:2px solid var(--border);border-radius:10px;padding:14px 10px;text-align:center;cursor:pointer;transition:all .2s;background:var(--surface2);}
+.rp-card:hover{border-color:var(--muted);}
+.rp-card.sel-student{border-color:var(--accent-student);background:rgba(91,124,246,.08);}
+.rp-card.sel-faculty{border-color:var(--accent-faculty);background:rgba(34,199,142,.08);}
+.rp-card .rp-ico{font-size:24px;margin-bottom:6px;}
+.rp-card .rp-name{font-size:12px;font-weight:700;}
+.rp-card .rp-desc{font-size:10px;color:var(--muted);margin-top:3px;line-height:1.4;}
+
+.lf{margin-bottom:13px;}
+.lf label{display:block;font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.6px;margin-bottom:5px;}
+.lf input{width:100%;background:var(--surface2);border:1px solid var(--border);border-radius:var(--r);padding:11px 13px;color:var(--text);font-size:13px;font-family:inherit;transition:border-color .2s;}
+.lf input:focus{outline:none;border-color:var(--accent);}
+.lerr{color:var(--danger);font-size:11px;min-height:15px;margin-bottom:8px;}
+.lsuc{color:var(--success);font-size:11px;min-height:15px;margin-bottom:8px;}
+
+.btn-auth{width:100%;padding:12px;border:none;border-radius:var(--r);font-family:inherit;font-size:13px;font-weight:700;cursor:pointer;transition:opacity .2s;background:var(--accent-student);color:#fff;letter-spacing:.3px;margin-top:4px;display:block;-webkit-appearance:none;appearance:none;touch-action:manipulation;}
+.btn-auth:hover,.btn-auth:active{opacity:.82;}
+.btn-auth.faculty{background:var(--accent-faculty);}
+
+.auth-hint{margin-top:16px;padding-top:16px;border-top:1px solid var(--border);font-size:11px;color:var(--muted);line-height:1.9;}
+.auth-hint strong{color:#8888aa;}
+
+/* ─── APP ─── */
+#app{display:none;height:100vh;position:relative;z-index:1;}
+#app.active{display:flex;}
+.sb{width:230px;min-width:230px;background:var(--surface);border-right:1px solid var(--border);display:flex;flex-direction:column;height:100vh;overflow-y:auto;}
+.sb-head{padding:20px 16px 16px;border-bottom:1px solid var(--border);}
+.sb-logo{font-family:'JetBrains Mono',monospace;font-size:16px;color:var(--text);}
+.sb-logo span{color:var(--accent);}
+.sb-role-badge{display:inline-block;font-size:10px;font-weight:700;padding:3px 9px;border-radius:20px;margin-top:5px;text-transform:uppercase;letter-spacing:.8px;}
+.rb-student{background:rgba(91,124,246,.15);color:#979fc7;border:1px solid rgba(91,124,246,.25);}
+.rb-faculty{background:rgba(34,199,142,.15);color:#6ee7b7;border:1px solid rgba(34,199,142,.25);}
+.rb-admin{background:rgba(224,60,90,.15);color:#fca5a5;border:1px solid rgba(224,60,90,.25);}
+.sb-nav{flex:1;padding:10px 8px;}
+.nl{font-size:10px;text-transform:uppercase;letter-spacing:1px;color:var(--muted);padding:0 8px;margin:14px 0 4px;}
+.ni{display:flex;align-items:center;gap:9px;padding:9px 11px;border-radius:7px;color:var(--muted);cursor:pointer;font-size:12px;margin-bottom:1px;text-decoration:none;transition:all .15s;}
+.ni:hover{background:var(--surface2);color:var(--text);}
+.ni.active-student{background:rgba(91,124,246,.15);color:#3648a5;}
+.ni.active-faculty{background:rgba(34,199,142,.15);color:#6ee7b7;}
+.ni.active-admin{background:rgba(224,60,90,.15);color:#fca5a5;}
+.ni .ic{font-size:14px;width:18px;text-align:center;}
+.sb-foot{padding:12px 14px;border-top:1px solid var(--border);}
+.uc{display:flex;align-items:center;gap:9px;margin-bottom:10px;}
+.uav{width:32px;height:32px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:14px;}
+.uav-student{background:rgba(91,124,246,.2);border:1px solid rgba(91,124,246,.3);}
+.uav-faculty{background:rgba(34,199,142,.2);border:1px solid rgba(34,199,142,.3);}
+.uav-admin{background:rgba(224,60,90,.2);border:1px solid rgba(224,60,90,.3);}
+.un{font-size:12px;font-weight:700;}
+.ur{font-size:10px;color:var(--muted);text-transform:capitalize;}
+.btn-lo{width:100%;padding:7px;background:rgba(244,63,94,.1);color:var(--danger);border:1px solid rgba(244,63,94,.2);border-radius:6px;font-family:inherit;font-size:11px;font-weight:700;cursor:pointer;transition:all .2s;}
+.btn-lo:hover{background:rgba(244,63,94,.2);}
+
+.main{flex:1;overflow-y:auto;padding:30px 34px;}
+.pg{display:none;}
+.pg.active{display:block;animation:fu .22s ease;}
+@keyframes fu{from{opacity:0;transform:translateY(8px);}to{opacity:1;transform:translateY(0);}}
+.ph{margin-bottom:22px;display:flex;justify-content:space-between;align-items:flex-start;}
+.ph-t h1{font-size:22px;font-weight:700;margin-bottom:3px;}
+.ph-t p{color:var(--muted);font-size:12px;}
+.btn-rf{padding:7px 14px;background:var(--surface2);color:var(--muted);border:1px solid var(--border);border-radius:7px;font-family:inherit;font-size:11px;font-weight:600;cursor:pointer;transition:all .2s;}
+.btn-rf:hover{border-color:var(--accent);color:var(--text);}
+.srow{display:grid;gap:12px;margin-bottom:22px;}
+.srow-4{grid-template-columns:repeat(4,1fr);}
+.srow-3{grid-template-columns:repeat(3,1fr);}
+.sbox{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);padding:16px;}
+.sbox .si{font-size:18px;margin-bottom:7px;}
+.sbox .sv{font-size:24px;font-weight:700;font-family:'JetBrains Mono',monospace;}
+.sbox .sl{font-size:10px;color:var(--muted);margin-top:2px;text-transform:uppercase;letter-spacing:.4px;}
+.tw{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);overflow:hidden;margin-bottom:18px;}
+.tw-h{padding:14px 18px;border-bottom:1px solid var(--border);font-size:13px;font-weight:600;}
+table{width:100%;border-collapse:collapse;}
+thead{background:var(--surface2);}
+th{padding:9px 16px;text-align:left;font-size:10px;font-weight:700;color:var(--muted);border-bottom:1px solid var(--border);text-transform:uppercase;letter-spacing:.5px;}
+td{padding:9px 16px;font-size:12px;border-bottom:1px solid var(--border);}
+tbody tr:last-child td{border-bottom:none;}
+tbody tr:hover{background:rgba(255,255,255,.012);}
+.badge{display:inline-block;font-size:10px;font-weight:700;padding:2px 8px;border-radius:20px;}
+.b-ap{background:rgba(34,199,142,.1);color:var(--success);border:1px solid rgba(34,199,142,.2);}
+.b-pe{background:rgba(245,158,11,.1);color:var(--warning);border:1px solid rgba(245,158,11,.2);}
+.b-re{background:rgba(244,63,94,.1);color:var(--danger);border:1px solid rgba(244,63,94,.2);}
+.b-st{background:rgba(91,124,246,.1);color:#a5b4fc;border:1px solid rgba(91,124,246,.2);}
+.b-fa{background:rgba(34,199,142,.1);color:var(--success);border:1px solid rgba(34,199,142,.2);}
+.b-ad{background:rgba(224,60,90,.1);color:#fca5a5;border:1px solid rgba(224,60,90,.2);}
+.rc{display:inline-block;background:rgba(91,124,246,.1);color:#a5b4fc;border:1px solid rgba(91,124,246,.2);border-radius:20px;font-size:10px;font-weight:700;padding:2px 8px;}
+.bsm{padding:4px 10px;border-radius:5px;font-family:inherit;font-size:10px;font-weight:700;cursor:pointer;border:1px solid;margin-right:3px;transition:all .2s;}
+.bap{background:rgba(34,199,142,.1);color:var(--success);border-color:rgba(34,199,142,.2);}
+.bap:hover{background:rgba(34,199,142,.2);}
+.brj{background:rgba(244,63,94,.1);color:var(--danger);border-color:rgba(244,63,94,.2);}
+.brj:hover{background:rgba(244,63,94,.2);}
+.bdl{background:rgba(200,200,200,.07);color:#aaa;border-color:rgba(200,200,200,.15);}
+.bdl:hover{background:rgba(244,63,94,.1);color:var(--danger);}
+.ftabs{display:flex;gap:6px;margin-bottom:14px;flex-wrap:wrap;}
+.fb{padding:5px 12px;background:var(--surface);border:1px solid var(--border);border-radius:20px;font-family:inherit;font-size:11px;font-weight:600;color:var(--muted);cursor:pointer;transition:all .2s;}
+.fb.on{background:rgba(224,60,90,.12);border-color:rgba(224,60,90,.35);color:#fca5a5;}
+.fc{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);padding:20px;margin-bottom:18px;}
+.fc h3{font-size:13px;font-weight:700;margin-bottom:16px;}
+.frow2{display:flex;gap:12px;margin-bottom:12px;}
+.frow2 .fg{flex:1;}
+.fblock{margin-bottom:12px;}
+.fg label,.fblock label{display:block;font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;margin-bottom:5px;}
+.fg input,.fg select,.fg textarea,.fblock input,.fblock select,.fblock textarea{width:100%;background:var(--surface2);border:1px solid var(--border);border-radius:7px;padding:9px 11px;color:var(--text);font-family:inherit;font-size:12px;transition:border-color .2s;}
+.fg input:focus,.fg select:focus,.fg textarea:focus,.fblock input:focus,.fblock select:focus,.fblock textarea:focus{outline:none;border-color:var(--accent);}
+.fg select option,.fblock select option{background:var(--surface2);}
+.fblock textarea{resize:vertical;}
+.btn-create{display:inline-block;margin-top:4px;padding:10px 24px;background:var(--accent-faculty);color:#fff;border:none;border-radius:7px;font-family:inherit;font-size:12px;font-weight:700;cursor:pointer;transition:all .2s;}
+.btn-create:hover{opacity:.85;transform:translateY(-1px);}
+.egrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:14px;margin-bottom:20px;}
+.ecard{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);overflow:hidden;transition:all .2s;}
+.ecard:hover{border-color:var(--accent-student);transform:translateY(-2px);box-shadow:0 8px 24px rgba(0,0,0,.3);}
+.ebanner{height:80px;display:flex;align-items:center;justify-content:center;font-size:30px;}
+.ba{background:linear-gradient(135deg,#d8d9f4,#2d2f6b);}
+.bs{background:linear-gradient(135deg,#05260f,#0f4523);}
+.bc{background:linear-gradient(135deg,#25154f,#b1acb9);}
+.bw{background:linear-gradient(135deg,#1c1510,#fffdfb);}
+.bg_{background:linear-gradient(135deg,#ececff,#cecee3);}
+.ebody{padding:12px 14px;}
+.etitle{font-size:13px;font-weight:700;margin-bottom:6px;line-height:1.3;}
+.emeta{font-size:11px;color:var(--muted);margin-bottom:2px;}
+.cbadge{display:inline-block;font-size:9px;font-weight:700;padding:2px 7px;border-radius:20px;margin-top:5px;background:rgba(91,124,246,.15);color:#a5b4fc;border:1px solid rgba(91,124,246,.2);}
+.btn-reg{width:100%;margin-top:9px;padding:8px;background:var(--accent-student);color:#fff;border:none;border-radius:6px;font-family:inherit;font-size:11px;font-weight:700;cursor:pointer;transition:all .2s;}
+.btn-reg:hover{background:#4a6ae8;}
+.btn-reg:disabled{background:rgba(34,199,142,.12);color:var(--success);border:1px solid rgba(34,199,142,.2);cursor:default;}
+.btn-unreg{padding:5px 12px;background:rgba(244,63,94,.1);color:var(--danger);border:1px solid rgba(244,63,94,.2);border-radius:5px;font-family:inherit;font-size:10px;font-weight:700;cursor:pointer;transition:all .2s;}
+.btn-unreg:hover{background:rgba(244,63,94,.2);}
+.sbar{width:100%;background:var(--surface);border:1px solid var(--border);border-radius:7px;padding:10px 14px;color:var(--text);font-family:inherit;font-size:12px;margin-bottom:18px;transition:border-color .2s;}
+.sbar:focus{outline:none;border-color:var(--accent-student);}
+.melist{display:flex;flex-direction:column;gap:9px;}
+.merow{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);padding:13px 16px;display:flex;align-items:center;justify-content:space-between;gap:12px;}
+.meinfo h4{font-size:13px;font-weight:700;margin-bottom:3px;}
+.meinfo p{font-size:11px;color:var(--muted);}
+.cw{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);padding:18px;}
+.cn{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;}
+.cn h3{font-size:14px;font-weight:700;font-family:'JetBrains Mono',monospace;}
+.cb{background:var(--surface2);border:1px solid var(--border);color:var(--text);padding:5px 12px;border-radius:6px;font-family:inherit;font-size:11px;cursor:pointer;transition:all .2s;}
+.cb:hover{border-color:var(--accent);}
+.cgrid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;}
+.cdn{text-align:center;font-size:10px;font-weight:700;color:var(--muted);padding:5px 0;}
+.cd{aspect-ratio:1;display:flex;align-items:center;justify-content:center;border-radius:5px;font-size:11px;cursor:pointer;border:1px solid transparent;color:var(--muted);transition:all .15s;}
+.cd:hover{border-color:var(--border);color:var(--text);}
+.cd.today{background:var(--accent);color:#fff;font-weight:700;}
+.cd.other{opacity:.25;}
+.cd.hev-s{border-color:rgba(91,124,246,.5);color:#a5b4fc;font-weight:600;background:rgba(91,124,246,.08);}
+.cd.hev-f{border-color:rgba(34,199,142,.5);color:#6ee7b7;font-weight:600;background:rgba(34,199,142,.08);}
+.rgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;}
+.rc-{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);padding:18px;}
+.rc- h4{font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;margin-bottom:12px;}
+.ri{display:flex;justify-content:space-between;align-items:center;padding:7px 0;border-bottom:1px solid var(--border);font-size:12px;}
+.ri:last-child{border-bottom:none;}
+.rv{font-family:'JetBrains Mono',monospace;font-weight:700;color:var(--accent-student);}
+.toast{position:fixed;bottom:18px;right:18px;background:var(--surface2);border:1px solid var(--border);color:var(--text);padding:11px 16px;border-radius:8px;font-size:12px;z-index:99999;opacity:0;transform:translateY(8px);transition:all .25s;pointer-events:none;max-width:300px;}
+.toast.show{opacity:1;transform:translateY(0);}
+.toast.ok{border-color:rgba(34,199,142,.4);color:var(--success);}
+.toast.er{border-color:rgba(244,63,94,.4);color:var(--danger);}
+.toast.wn{border-color:rgba(245,158,11,.4);color:var(--warning);}
+.emp{text-align:center;padding:28px 16px;color:var(--muted);font-size:12px;}
+.emt{font-size:28px;display:block;margin-bottom:8px;}
+.mt{margin-top:18px;}
+code{font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--muted);}
+</style>
+</head>
+<body>
+
+<!-- ══════ LOGIN ══════ -->
+<div id="login-screen">
+  <div class="auth-box">
+    <div class="auth-logo">Event<span>Manegement</span></div>
+    <div class="auth-sub">Campus Event Management System</div>
+
+    <div class="auth-tabs">
+      <div class="auth-tab active" id="tab-signin" onclick="switchTab('signin')">Sign In</div>
+      <div class="auth-tab" id="tab-register" onclick="switchTab('register')">Create Account</div>
+    </div>
+
+    <!-- SIGN IN -->
+    <div id="form-signin">
+      <div class="lerr" id="lerr-in"></div>
+      <div class="lf"><label>Username</label><input type="text" id="in-un" placeholder="Enter your username" autocomplete="username"></div>
+      <div class="lf"><label>Password</label><input type="password" id="in-pw" placeholder="Password" autocomplete="current-password"></div>
+      <button type="button" class="btn-auth" onclick="doLogin()">Sign In</button>
+      <div class="auth-hint">
+        <strong>Demo accounts:</strong><br>
+        student / 123 &nbsp;·&nbsp; student2 / 123 &nbsp;·&nbsp; faculty / 123 &nbsp;·&nbsp; admin / 123
+      </div>
+    </div>
+
+    <!-- CREATE ACCOUNT -->
+    <div id="form-register" style="display:none;">
+      <p style="font-size:12px;color:var(--muted);margin-bottom:12px;">I am registering as:</p>
+      <div class="role-pick">
+        <div class="rp-card sel-student" id="rp-student" onclick="pickRole('student')">
+          <div class="rp-ico">🎓</div>
+          <div class="rp-name">Student</div>
+          <div class="rp-desc">Browse &amp; register for events</div>
+        </div>
+        <div class="rp-card" id="rp-faculty" onclick="pickRole('faculty')">
+          <div class="rp-ico">🏫</div>
+          <div class="rp-name">Faculty</div>
+          <div class="rp-desc">Create and manage events</div>
+        </div>
+      </div>
+      <div class="lerr" id="lerr-reg"></div>
+      <div class="lf"><label>Full Name</label><input type="text" id="reg-name" placeholder="e.g. Juan dela Cruz"></div>
+      <div class="lf"><label>Email</label><input type="email" id="reg-email" placeholder="you@university.edu"></div>
+      <div class="lf"><label>Username</label><input type="text" id="reg-un" placeholder="Choose a username" autocomplete="off"></div>
+      <div class="lf"><label>Password</label><input type="password" id="reg-pw" placeholder="Choose a password" autocomplete="new-password"></div>
+      <div class="lsuc" id="reg-suc"></div>
+      <button type="button" class="btn-auth" id="btn-register" onclick="doCreateAccount()">Create Account as Student</button>
+    </div>
+  </div>
+</div>
+
+<!-- ══════ APP ══════ -->
+<div id="app">
+  <aside class="sb">
+    <div class="sb-head">
+      <div class="sb-logo">Event<span>Hub</span></div>
+      <div class="sb-role-badge" id="sb-badge">—</div>
+    </div>
+    <nav class="sb-nav" id="sb-nav"></nav>
+    <div class="sb-foot">
+      <div class="uc">
+        <div class="uav" id="sb-avatar">—</div>
+        <div><div class="un" id="uname">—</div><div class="ur" id="urole">—</div></div>
+      </div>
+      <button class="btn-lo" onclick="doLogout()">Sign Out</button>
+    </div>
+  </aside>
+  <main class="main" id="main-content"></main>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ═══ STORAGE ═══
+const SK={EV:'eh_events',US:'eh_users',RG:'eh_regs',VO:'eh_vols',RS:'eh_res',VN:'eh_venues',FB:'eh_fb'};
+const gd=(k,d=[])=>{try{const r=localStorage.getItem(k);return r?JSON.parse(r):d;}catch{return d;}};
+const sd=(k,v)=>localStorage.setItem(k,JSON.stringify(v));
+
+function seed(){
+  if(!localStorage.getItem(SK.EV)) sd(SK.EV,[
+    {id:'evt_001',title:'Annual Tech Summit 2026',date:'2026-03-15',time:'09:00',location:'Main Auditorium',description:'Technology summit.',organizer:'faculty',organizerName:'Dr. Jane Faculty',category:'Academic',capacity:500,status:'pending',budget:50000,createdAt:'2026-02-01'},
+    {id:'evt_002',title:'Campus Fun Run 5K',date:'2026-03-22',time:'06:00',location:'Campus Grounds',description:'Community run.',organizer:'faculty',organizerName:'Dr. Jane Faculty',category:'Sports',capacity:200,status:'approved',budget:20000,createdAt:'2026-02-05'},
+    {id:'evt_003',title:'Cultural Night 2026',date:'2026-04-10',time:'18:00',location:'University Theater',description:'Cultural performances.',organizer:'faculty',organizerName:'Dr. Jane Faculty',category:'Cultural',capacity:300,status:'approved',budget:35000,createdAt:'2026-02-10'}
+  ]);
+  if(!localStorage.getItem(SK.US)) sd(SK.US,[
+    {username:'student',password:'123',role:'student',email:'student@uni.edu',name:'John Student',status:'active'},
+    {username:'student2',password:'123',role:'student',email:'student2@uni.edu',name:'Maria Santos',status:'active'},
+    {username:'faculty',password:'123',role:'faculty',email:'faculty@uni.edu',name:'Dr. Jane Faculty',status:'active'},
+    {username:'admin',password:'123',role:'admin',email:'admin@uni.edu',name:'Admin User',status:'active'}
+  ]);
+  [SK.RG,SK.VO,SK.RS,SK.VN,SK.FB].forEach(k=>{if(!localStorage.getItem(k))sd(k,[]);});
+}
+
+// ═══ GLOBALS ═══
+let CU=null, evFilter='all', regRole='student', sCalDt=new Date(), fCalDt=new Date();
+
+// ═══ HELPERS ═══
+const toast=(msg,t='ok')=>{const el=document.getElementById('toast');el.textContent=msg;el.className='toast '+t+' show';setTimeout(()=>el.classList.remove('show'),3000);};
+const badge=(s)=>{const m={approved:'b-ap',pending:'b-pe',rejected:'b-re'};return`<span class="badge ${m[s]||'b-pe'}">${s}</span>`;};
+const roleBadge=r=>{const m={student:'b-st',faculty:'b-fa',admin:'b-ad'};return`<span class="badge ${m[r]||'b-st'}">${r}</span>`;};
+const fmtB=n=>n?'₱'+parseInt(n).toLocaleString():'—';
+const regCnt=id=>gd(SK.RG).filter(r=>r.eventId===id).length;
+const myRegs=()=>gd(SK.RG).filter(r=>r.studentId===CU?.username);
+const isReg=id=>myRegs().some(r=>r.eventId===id);
+const myEvs=()=>gd(SK.EV).filter(e=>e.organizer===CU?.username);
+const banCls=c=>({Academic:'ba',Sports:'bs',Cultural:'bc',Workshop:'bw'}[c]||'bg_');
+const banIco=c=>({Academic:'🎓',Sports:'🏃',Cultural:'🎭',Workshop:'🔧'}[c]||'📅');
+function fieldVal(id){const el=document.getElementById(id);return el?el.value.trim():'';}
+function clearF(...ids){ids.forEach(id=>{const el=document.getElementById(id);if(!el)return;el.tagName==='SELECT'?el.selectedIndex=0:el.value='';});}
+function setAccent(role){document.documentElement.style.setProperty('--accent',role==='admin'?'var(--accent-admin)':role==='faculty'?'var(--accent-faculty)':'var(--accent-student)');}
+
+// ═══ AUTH UI ═══
+function switchTab(t){
+  document.getElementById('form-signin').style.display=t==='signin'?'block':'none';
+  document.getElementById('form-register').style.display=t==='register'?'block':'none';
+  document.getElementById('tab-signin').className='auth-tab'+(t==='signin'?' active':'');
+  document.getElementById('tab-register').className='auth-tab'+(t==='register'?' active':'');
+  document.getElementById('lerr-in').textContent='';
+  document.getElementById('lerr-reg').textContent='';
+  document.getElementById('reg-suc').textContent='';
+}
+
+function pickRole(r){
+  regRole=r;
+  document.getElementById('rp-student').className='rp-card'+(r==='student'?' sel-student':'');
+  document.getElementById('rp-faculty').className='rp-card'+(r==='faculty'?' sel-faculty':'');
+  const btn=document.getElementById('btn-register');
+  btn.className='btn-auth'+(r==='faculty'?' faculty':'');
+  btn.textContent='Create Account as '+r.charAt(0).toUpperCase()+r.slice(1);
+  btn.onclick=doCreateAccount;
+}
+
+// ═══ LOGIN ═══
+function doLogin(){
+  const u=fieldVal('in-un'),p=fieldVal('in-pw');
+  const err=document.getElementById('lerr-in');
+  err.textContent='';
+  if(!u||!p){err.textContent='Please fill both fields.';return;}
+  const user=gd(SK.US).find(x=>x.username===u&&x.password===p);
+  if(!user){err.textContent='Invalid username or password.';return;}
+  launchApp(user);
+}
+
+// ═══ REGISTER ═══
+function doCreateAccount(){
+  const name=fieldVal('reg-name'),email=fieldVal('reg-email'),un=fieldVal('reg-un'),pw=fieldVal('reg-pw');
+  const err=document.getElementById('lerr-reg'),suc=document.getElementById('reg-suc');
+  err.textContent='';suc.textContent='';
+  if(!name||!email||!un||!pw){err.textContent='Please fill all fields.';return;}
+  if(pw.length<3){err.textContent='Password must be at least 3 characters.';return;}
+  const users=gd(SK.US);
+  if(users.find(u=>u.username===un)){err.textContent='Username already taken. Try another.';return;}
+  const newUser={username:un,password:pw,role:regRole,email,name,status:'active'};
+  users.push(newUser);sd(SK.US,users);
+  suc.textContent='✅ Account created! Please sign in.';
+  setTimeout(()=>{ clearF('reg-name','reg-email','reg-un','reg-pw'); document.getElementById('reg-suc').textContent=''; const inUn=document.getElementById('in-un'); if(inUn)inUn.value=un; switchTab('signin'); toast('Account created! Please sign in.','ok'); },1200);
+}
+
+// ═══ LAUNCH ═══
+function launchApp(user){
+  CU=user;setAccent(CU.role);
+  document.getElementById('login-screen').classList.add('hidden');
+  document.getElementById('app').classList.add('active');
+  buildSidebar();buildPages();
+  navTo(CU.role==='admin'?'dash':CU.role==='faculty'?'fdash':'sdash');
+}
+
+function doLogout(){
+  CU=null;
+  document.getElementById('login-screen').classList.remove('hidden');
+  document.getElementById('app').classList.remove('active');
+  clearF('in-un','in-pw');
+  document.getElementById('lerr-in').textContent='';
+  document.getElementById('main-content').innerHTML='';
+  document.getElementById('sb-nav').innerHTML='';
+  setAccent('student');switchTab('signin');
+}
+
+// ═══ SIDEBAR ═══
+function buildSidebar(){
+  document.getElementById('sb-avatar').textContent={student:'🎓',faculty:'🏫',admin:'⚙️'}[CU.role];
+  document.getElementById('sb-avatar').className='uav uav-'+CU.role;
+  document.getElementById('uname').textContent=CU.name;
+  document.getElementById('urole').textContent=CU.role.charAt(0).toUpperCase()+CU.role.slice(1);
+  const b=document.getElementById('sb-badge');b.className='sb-role-badge rb-'+CU.role;b.textContent=CU.role.toUpperCase()+' PORTAL';
+  const links={
+    student:[{id:'sdash',icon:'📊',label:'Dashboard'},{id:'sbrowse',icon:'🎯',label:'Browse Events'},{id:'scal',icon:'📆',label:'Calendar'},{id:'smine',icon:'📝',label:'My Registrations'},{id:'sfb',icon:'💬',label:'Feedback'}],
+    faculty:[{id:'fdash',icon:'📊',label:'Dashboard'},{id:'fevents',icon:'📋',label:'Manage Events'},{id:'fregs',icon:'👥',label:'Registrations'},{id:'fvols',icon:'🙋',label:'Volunteers'},{id:'fres',icon:'📦',label:'Resources'},{id:'fven',icon:'🏢',label:'Venues'},{id:'fcal',icon:'📆',label:'Calendar'}],
+    admin:[{id:'dash',icon:'📊',label:'Dashboard'},{id:'aevents',icon:'📅',label:'All Events'},{id:'aregs',icon:'📝',label:'Registrations'},{id:'ausers',icon:'👤',label:'Users'},{id:'ares',icon:'📦',label:'Resources'},{id:'areports',icon:'📈',label:'Reports'}]
+  };
+  document.getElementById('sb-nav').innerHTML='<div class="nl">Menu</div>'+links[CU.role].map(l=>`<a class="ni" id="ni-${l.id}" onclick="navTo('${l.id}')"><span class="ic">${l.icon}</span> ${l.label}</a>`).join('');
+}
+
+function buildPages(){
+  const mc=document.getElementById('main-content');
+  if(CU.role==='student')mc.innerHTML=studentPages();
+  else if(CU.role==='faculty')mc.innerHTML=facultyPages();
+  else mc.innerHTML=adminPages();
+}
+
+function navTo(id){
+  document.querySelectorAll('.pg').forEach(x=>x.classList.remove('active'));
+  document.querySelectorAll('.ni').forEach(x=>{x.className='ni';});
+  document.getElementById('pg-'+id)?.classList.add('active');
+  document.getElementById('ni-'+id)?.classList.add('active-'+CU.role);
+  const actions={sdash:renderSDash,sbrowse:renderBrowse,scal:renderSCal,smine:renderMine,sfb:populateFBDropdown,fdash:renderFDash,fevents:renderFEvents,fregs:renderFRegs,fvols:renderFVols,fres:renderFRes,fven:renderFVen,fcal:renderFCal,dash:renderADash,aevents:renderAEvents,aregs:renderARegs,ausers:renderAUsers,ares:renderARes,areports:renderAReports};
+  actions[id]?.();
+}
+
+// ═══ STUDENT ═══
+function studentPages(){return`
+<div class="pg" id="pg-sdash"><div class="ph"><div class="ph-t"><h1>Dashboard</h1><p>Discover and register for campus events</p></div><button class="btn-rf" onclick="renderSDash()">↻ Refresh</button></div>
+<div class="srow srow-3"><div class="sbox"><div class="si">📅</div><div class="sv" id="s-ev" style="color:var(--accent-student)">0</div><div class="sl">Total Events</div></div><div class="sbox"><div class="si">✅</div><div class="sv" id="s-reg" style="color:var(--accent-faculty)">0</div><div class="sl">My Registrations</div></div><div class="sbox"><div class="si">🏆</div><div class="sv" id="s-ap" style="color:var(--warning)">0</div><div class="sl">Approved Events</div></div></div>
+<p style="font-size:13px;font-weight:700;margin-bottom:12px;">Featured Events</p><div class="egrid" id="feat-ev"></div></div>
+<div class="pg" id="pg-sbrowse"><div class="ph"><div class="ph-t"><h1>Browse Events</h1><p>Find and register for events</p></div></div>
+<input class="sbar" id="search" placeholder="🔍  Search by title or description…" oninput="renderBrowse()"><div class="egrid" id="browse-ev"></div></div>
+<div class="pg" id="pg-scal"><div class="ph"><div class="ph-t"><h1>Event Calendar</h1><p>See all events by date</p></div></div>
+<div class="cw"><div class="cn"><button class="cb" onclick="scPrev()">← Prev</button><h3 id="scal-lbl"></h3><button class="cb" onclick="scNext()">Next →</button></div><div class="cgrid" id="scal-wd"></div><div class="cgrid" id="scal-days"></div></div></div>
+<div class="pg" id="pg-smine"><div class="ph"><div class="ph-t"><h1>My Registrations</h1><p>Events you signed up for</p></div><button class="btn-rf" onclick="renderMine()">↻ Refresh</button></div><div id="mine-cont"></div></div>
+<div class="pg" id="pg-sfb"><div class="ph"><div class="ph-t"><h1>Feedback</h1><p>Share your experience</p></div></div>
+<div class="fc"><div class="fblock"><label>Select Event *</label><select id="fb-ev"><option value="">-- Choose event --</option></select></div>
+<div class="fblock"><label>Rating *</label><select id="fb-rt"><option value="">-- Rating --</option><option value="5">⭐⭐⭐⭐⭐ Excellent</option><option value="4">⭐⭐⭐⭐ Good</option><option value="3">⭐⭐⭐ Average</option><option value="2">⭐⭐ Poor</option><option value="1">⭐ Very Poor</option></select></div>
+<div class="fblock"><label>Your Feedback *</label><textarea id="fb-txt" rows="4" placeholder="Share your experience…"></textarea></div>
+<button class="btn-create" onclick="submitFB()">Submit Feedback</button></div></div>`;}
+function renderSDash(){const evs=gd(SK.EV),regs=myRegs();document.getElementById('s-ev').textContent=evs.length;document.getElementById('s-reg').textContent=regs.length;document.getElementById('s-ap').textContent=evs.filter(e=>e.status==='approved').length;const feat=evs.filter(e=>e.status==='approved').slice(0,3);document.getElementById('feat-ev').innerHTML=feat.length?feat.map(eCard).join(''):`<div class="emp"><span class="emt">📭</span>No approved events yet.</div>`;}
+function renderBrowse(){const term=(document.getElementById('search')?.value||'').toLowerCase();let evs=gd(SK.EV);if(term)evs=evs.filter(e=>(e.title+e.description).toLowerCase().includes(term));document.getElementById('browse-ev').innerHTML=evs.length?evs.map(eCard).join(''):`<div class="emp"><span class="emt">🔍</span>No events match.</div>`;}
+function eCard(ev){const reg=isReg(ev.id);return`<div class="ecard"><div class="ebanner ${banCls(ev.category)}">${banIco(ev.category)}</div><div class="ebody"><div class="etitle">${ev.title} ${badge(ev.status)}</div><div class="emeta">📅 ${ev.date} &nbsp;⏰ ${ev.time}</div><div class="emeta">📍 ${ev.location}</div><div class="emeta">👤 ${ev.organizerName||ev.organizer}</div><span class="cbadge">${ev.category}</span><button class="btn-reg" ${reg?'disabled':''} onclick="doRegister('${ev.id}')">${reg?'✓ Registered':'Register Now'}</button></div></div>`;}
+function doRegister(id){if(isReg(id)){toast('Already registered!','er');return;}const ev=gd(SK.EV).find(e=>e.id===id);if(!ev)return;const regs=gd(SK.RG);regs.push({id:'reg_'+Date.now(),studentId:CU.username,studentName:CU.name,eventId:id,eventTitle:ev.title,eventDate:ev.date,registeredAt:new Date().toISOString()});sd(SK.RG,regs);toast('✅ Registered for '+ev.title,'ok');renderSDash();renderBrowse();}
+function renderMine(){const regs=myRegs(),evs=gd(SK.EV),el=document.getElementById('mine-cont');if(!regs.length){el.innerHTML=`<div class="emp"><span class="emt">📋</span>No registrations yet.</div>`;return;}el.innerHTML=`<div class="melist">${regs.map(r=>{const ev=evs.find(e=>e.id===r.eventId);return`<div class="merow"><div class="meinfo"><h4>${r.eventTitle} ${ev?badge(ev.status):''}</h4><p>📅 ${r.eventDate} | 📍 ${ev?.location||'—'} | Registered: ${(r.registeredAt||'').split('T')[0]}</p></div><button class="btn-unreg" onclick="doUnregister('${r.id}')">Cancel</button></div>`;}).join('')}</div>`;}
+function doUnregister(id){if(!confirm('Cancel registration?'))return;sd(SK.RG,gd(SK.RG).filter(r=>r.id!==id));toast('Registration cancelled.','er');renderMine();renderSDash();}
+function populateFBDropdown(){const el=document.getElementById('fb-ev');if(!el)return;el.innerHTML='<option value="">-- Choose event --</option>'+gd(SK.EV).map(e=>`<option value="${e.id}">${e.title}</option>`).join('');}
+function submitFB(){const evId=fieldVal('fb-ev'),rating=fieldVal('fb-rt'),text=fieldVal('fb-txt');if(!evId||!rating||!text){toast('Fill all fields.','er');return;}const fb=gd(SK.FB);fb.push({id:'fb_'+Date.now(),studentId:CU.username,studentName:CU.name,eventId:evId,rating:parseInt(rating),text,date:new Date().toISOString().split('T')[0]});sd(SK.FB,fb);toast('Feedback submitted! Thanks.','ok');clearF('fb-ev','fb-rt','fb-txt');}
+function renderSCal(){renderCalTo('scal-lbl','scal-wd','scal-days',sCalDt,gd(SK.EV),'hev-s');}
+function scPrev(){sCalDt.setMonth(sCalDt.getMonth()-1);renderSCal();}
+function scNext(){sCalDt.setMonth(sCalDt.getMonth()+1);renderSCal();}
+
+// ═══ FACULTY ═══
+function facultyPages(){return`
+<div class="pg" id="pg-fdash"><div class="ph"><div class="ph-t"><h1>Faculty Dashboard</h1><p>Overview of your events</p></div><button class="btn-rf" onclick="renderFDash()">↻ Refresh</button></div>
+<div class="srow srow-4"><div class="sbox"><div class="si">📅</div><div class="sv" id="f-tot" style="color:var(--accent-faculty)">0</div><div class="sl">My Events</div></div><div class="sbox"><div class="si">✅</div><div class="sv" id="f-app" style="color:var(--success)">0</div><div class="sl">Approved</div></div><div class="sbox"><div class="si">⏳</div><div class="sv" id="f-pen" style="color:var(--warning)">0</div><div class="sl">Pending</div></div><div class="sbox"><div class="si">👥</div><div class="sv" id="f-reg" style="color:var(--accent-student)">0</div><div class="sl">Registrations</div></div></div>
+<div class="tw"><div class="tw-h">Recent Events</div><table><thead><tr><th>Event</th><th>Date</th><th>Status</th><th>Registrations</th></tr></thead><tbody id="f-dash-tb"></tbody></table></div></div>
+<div class="pg" id="pg-fevents"><div class="ph"><div class="ph-t"><h1>Manage Events</h1><p>Create and manage your events</p></div></div>
+<div class="fc"><h3>➕ Create New Event</h3>
+<div class="frow2"><div class="fg"><label>Title *</label><input type="text" id="ev-title" placeholder="Event title"></div><div class="fg"><label>Category *</label><select id="ev-cat"><option value="">-- Category --</option><option>Academic</option><option>Sports</option><option>Cultural</option><option>Workshop</option><option>General</option></select></div></div>
+<div class="frow2"><div class="fg"><label>Date *</label><input type="date" id="ev-date"></div><div class="fg"><label>Time *</label><input type="time" id="ev-time"></div></div>
+<div class="frow2"><div class="fg"><label>Location *</label><input type="text" id="ev-loc"></div><div class="fg"><label>Capacity *</label><input type="number" id="ev-cap" min="1"></div></div>
+<div class="fblock"><label>Budget (₱)</label><input type="number" id="ev-bud" min="0"></div>
+<div class="fblock"><label>Description</label><textarea id="ev-desc" rows="3" placeholder="Describe your event…"></textarea></div>
+<button class="btn-create" onclick="createFEvent()">Create Event</button></div>
+<div class="tw mt"><div class="tw-h">Your Events</div><table><thead><tr><th>Title</th><th>Date</th><th>Location</th><th>Category</th><th>Status</th><th>Registrations</th><th>Actions</th></tr></thead><tbody id="fev-tb"></tbody></table></div></div>
+<div class="pg" id="pg-fregs"><div class="ph"><div class="ph-t"><h1>Student Registrations</h1><p>Students signed up for your events</p></div><button class="btn-rf" onclick="renderFRegs()">↻ Refresh</button></div>
+<div class="tw"><table><thead><tr><th>Student</th><th>Event</th><th>Event Date</th><th>Registered On</th></tr></thead><tbody id="freg-tb"></tbody></table></div></div>
+<div class="pg" id="pg-fvols"><div class="ph"><div class="ph-t"><h1>Volunteers</h1><p>Assign volunteers to your events</p></div></div>
+<div class="fc"><h3>Assign Volunteer</h3>
+<div class="frow2"><div class="fg"><label>Full Name *</label><input type="text" id="vn" placeholder="Full name"></div><div class="fg"><label>Email *</label><input type="email" id="ve" placeholder="email@example.com"></div></div>
+<div class="frow2"><div class="fg"><label>Event *</label><select id="vev"><option value="">-- Select event --</option></select></div><div class="fg"><label>Task *</label><input type="text" id="vt" placeholder="e.g. Registration Desk"></div></div>
+<button class="btn-create" onclick="assignVol()">Assign Volunteer</button></div>
+<div class="tw mt"><div class="tw-h">Assigned Volunteers</div><table><thead><tr><th>Name</th><th>Email</th><th>Event</th><th>Task</th><th>Actions</th></tr></thead><tbody id="vol-tb"></tbody></table></div></div>
+<div class="pg" id="pg-fres"><div class="ph"><div class="ph-t"><h1>Resources</h1><p>Track equipment for your events</p></div></div>
+<div class="fc"><h3>Add Resource</h3>
+<div class="frow2"><div class="fg"><label>Name *</label><input type="text" id="rn" placeholder="e.g. Projector"></div><div class="fg"><label>Type *</label><select id="rt"><option value="">-- Type --</option><option>Equipment</option><option>Supplies</option><option>Furniture</option><option>AV/Tech</option></select></div></div>
+<div class="frow2"><div class="fg"><label>Quantity *</label><input type="number" id="rq" min="1"></div><div class="fg"><label>Event *</label><select id="rev"><option value="">-- Select event --</option></select></div></div>
+<button class="btn-create" onclick="addResource()">Add Resource</button></div>
+<div class="tw mt"><div class="tw-h">Resources</div><table><thead><tr><th>Name</th><th>Type</th><th>Qty</th><th>Event</th><th>Actions</th></tr></thead><tbody id="res-tb"></tbody></table></div></div>
+<div class="pg" id="pg-fven"><div class="ph"><div class="ph-t"><h1>Venues</h1><p>Reserve venues for your events</p></div></div>
+<div class="fc"><h3>Reserve Venue</h3>
+<div class="frow2"><div class="fg"><label>Venue Name *</label><input type="text" id="vnn" placeholder="e.g. Main Hall"></div><div class="fg"><label>Event *</label><select id="vev2"><option value="">-- Select event --</option></select></div></div>
+<div class="frow2"><div class="fg"><label>Capacity *</label><input type="number" id="vca" min="1"></div><div class="fg"><label>Date *</label><input type="date" id="vda"></div></div>
+<button class="btn-create" onclick="reserveVenue()">Reserve Venue</button></div>
+<div class="tw mt"><div class="tw-h">Reservations</div><table><thead><tr><th>Venue</th><th>Event</th><th>Date</th><th>Capacity</th><th>Actions</th></tr></thead><tbody id="ven-tb"></tbody></table></div></div>
+<div class="pg" id="pg-fcal"><div class="ph"><div class="ph-t"><h1>Calendar</h1><p>Your events by date</p></div></div>
+<div class="cw"><div class="cn"><button class="cb" onclick="fcPrev()">← Prev</button><h3 id="fcal-lbl"></h3><button class="cb" onclick="fcNext()">Next →</button></div><div class="cgrid" id="fcal-wd"></div><div class="cgrid" id="fcal-days"></div></div></div>`;}
+function renderFDash(){const evs=myEvs(),myIds=evs.map(e=>e.id),totalRegs=gd(SK.RG).filter(r=>myIds.includes(r.eventId)).length;document.getElementById('f-tot').textContent=evs.length;document.getElementById('f-app').textContent=evs.filter(e=>e.status==='approved').length;document.getElementById('f-pen').textContent=evs.filter(e=>e.status==='pending').length;document.getElementById('f-reg').textContent=totalRegs;const tb=document.getElementById('f-dash-tb');tb.innerHTML=evs.length?evs.slice(0,5).map(e=>`<tr><td><strong>${e.title}</strong></td><td>${e.date}</td><td>${badge(e.status)}</td><td><span class="rc">${regCnt(e.id)}/${e.capacity}</span></td></tr>`).join(''):`<tr><td colspan="4" class="emp">No events yet.</td></tr>`;}
+function populateFEvDrops(){const evs=myEvs();const opts='<option value="">-- Select event --</option>'+evs.map(e=>`<option value="${e.id}">${e.title}</option>`).join('');['vev','rev','vev2'].forEach(id=>{const el=document.getElementById(id);if(el)el.innerHTML=opts;});}
+function renderFEvents(){populateFEvDrops();renderFEvList();}
+function createFEvent(){const title=fieldVal('ev-title'),cat=fieldVal('ev-cat'),date=fieldVal('ev-date'),time=fieldVal('ev-time'),loc=fieldVal('ev-loc'),cap=fieldVal('ev-cap');if(!title){toast('Title required.','er');return;}if(!cat){toast('Select category.','er');return;}if(!date){toast('Select date.','er');return;}if(!time){toast('Select time.','er');return;}if(!loc){toast('Location required.','er');return;}if(!cap||parseInt(cap)<1){toast('Valid capacity required.','er');return;}const bud=fieldVal('ev-bud'),desc=document.getElementById('ev-desc')?.value.trim()||'';const evs=gd(SK.EV);evs.push({id:'evt_'+Date.now(),title,category:cat,date,time,location:loc,capacity:parseInt(cap),budget:bud?parseInt(bud):0,description:desc,organizer:CU.username,organizerName:CU.name,status:'pending',createdAt:new Date().toISOString().split('T')[0]});sd(SK.EV,evs);toast('✅ Event created! Pending admin approval.','ok');clearF('ev-title','ev-date','ev-time','ev-loc','ev-cap','ev-bud','ev-desc');document.getElementById('ev-cat').selectedIndex=0;renderFEvList();populateFEvDrops();renderFDash();}
+function renderFEvList(){const evs=myEvs(),tb=document.getElementById('fev-tb');tb.innerHTML=evs.length?evs.map(e=>`<tr><td><strong>${e.title}</strong></td><td>${e.date}</td><td>${e.location}</td><td>${e.category}</td><td>${badge(e.status)}</td><td><span class="rc">${regCnt(e.id)}/${e.capacity}</span></td><td><button class="bsm bdl" onclick="delFEv('${e.id}')">Delete</button></td></tr>`).join(''):`<tr><td colspan="7" class="emp">No events yet.</td></tr>`;}
+function delFEv(id){if(!confirm('Delete event?'))return;sd(SK.EV,gd(SK.EV).filter(e=>e.id!==id));toast('Deleted.','er');renderFEvList();populateFEvDrops();renderFDash();}
+function renderFRegs(){const myIds=myEvs().map(e=>e.id),regs=gd(SK.RG).filter(r=>myIds.includes(r.eventId)),tb=document.getElementById('freg-tb');tb.innerHTML=regs.length?regs.map(r=>`<tr><td>${r.studentName}</td><td>${r.eventTitle}</td><td>${r.eventDate}</td><td>${(r.registeredAt||'').split('T')[0]}</td></tr>`).join(''):`<tr><td colspan="4" class="emp">No registrations yet.</td></tr>`;}
+function renderFVols(){populateFEvDrops();const myIds=myEvs().map(e=>e.id),vols=gd(SK.VO).filter(v=>myIds.includes(v.eventId)),tb=document.getElementById('vol-tb');tb.innerHTML=vols.length?vols.map(v=>`<tr><td>${v.name}</td><td>${v.email}</td><td>${v.eventTitle}</td><td>${v.task}</td><td><button class="bsm bdl" onclick="delVol('${v.id}')">Remove</button></td></tr>`).join(''):`<tr><td colspan="5" class="emp">No volunteers yet.</td></tr>`;}
+function assignVol(){const name=fieldVal('vn'),email=fieldVal('ve'),evId=fieldVal('vev'),task=fieldVal('vt');if(!name||!email||!evId||!task){toast('Fill all fields.','er');return;}const ev=gd(SK.EV).find(e=>e.id===evId),vols=gd(SK.VO);vols.push({id:'vol_'+Date.now(),name,email,eventId:evId,eventTitle:ev?.title||evId,task,assignedBy:CU.username});sd(SK.VO,vols);toast('Volunteer assigned!','ok');clearF('vn','ve','vt','vev');renderFVols();}
+function delVol(id){if(!confirm('Remove?'))return;sd(SK.VO,gd(SK.VO).filter(v=>v.id!==id));toast('Removed.','er');renderFVols();}
+function renderFRes(){populateFEvDrops();const myIds=myEvs().map(e=>e.id),res=gd(SK.RS).filter(r=>myIds.includes(r.eventId)),tb=document.getElementById('res-tb');tb.innerHTML=res.length?res.map(r=>`<tr><td>${r.name}</td><td>${r.type}</td><td>${r.qty}</td><td>${r.eventTitle}</td><td><button class="bsm bdl" onclick="delRes('${r.id}')">Remove</button></td></tr>`).join(''):`<tr><td colspan="5" class="emp">No resources yet.</td></tr>`;}
+function addResource(){const name=fieldVal('rn'),type=fieldVal('rt'),qty=fieldVal('rq'),evId=fieldVal('rev');if(!name||!type||!qty||!evId){toast('Fill all fields.','er');return;}const ev=gd(SK.EV).find(e=>e.id===evId),res=gd(SK.RS);res.push({id:'res_'+Date.now(),name,type,qty:parseInt(qty),eventId:evId,eventTitle:ev?.title||evId,addedBy:CU.username});sd(SK.RS,res);toast('Resource added!','ok');clearF('rn','rq','rt','rev');renderFRes();}
+function delRes(id){if(!confirm('Remove?'))return;sd(SK.RS,gd(SK.RS).filter(r=>r.id!==id));toast('Removed.','er');renderFRes();}
+function renderFVen(){populateFEvDrops();const myIds=myEvs().map(e=>e.id),ven=gd(SK.VN).filter(v=>myIds.includes(v.eventId)),tb=document.getElementById('ven-tb');tb.innerHTML=ven.length?ven.map(v=>`<tr><td>${v.name}</td><td>${v.eventTitle}</td><td>${v.date}</td><td>${v.capacity}</td><td><button class="bsm bdl" onclick="delVen('${v.id}')">Cancel</button></td></tr>`).join(''):`<tr><td colspan="5" class="emp">No reservations yet.</td></tr>`;}
+function reserveVenue(){const name=fieldVal('vnn'),evId=fieldVal('vev2'),cap=fieldVal('vca'),date=fieldVal('vda');if(!name||!evId||!cap||!date){toast('Fill all fields.','er');return;}const ev=gd(SK.EV).find(e=>e.id===evId),ven=gd(SK.VN);ven.push({id:'ven_'+Date.now(),name,eventId:evId,eventTitle:ev?.title||evId,capacity:parseInt(cap),date,reservedBy:CU.username});sd(SK.VN,ven);toast('Venue reserved!','ok');clearF('vnn','vca','vda','vev2');renderFVen();}
+function delVen(id){if(!confirm('Cancel?'))return;sd(SK.VN,gd(SK.VN).filter(v=>v.id!==id));toast('Cancelled.','er');renderFVen();}
+function renderFCal(){renderCalTo('fcal-lbl','fcal-wd','fcal-days',fCalDt,myEvs(),'hev-f');}
+function fcPrev(){fCalDt.setMonth(fCalDt.getMonth()-1);renderFCal();}
+function fcNext(){fCalDt.setMonth(fCalDt.getMonth()+1);renderFCal();}
+
+// ═══ ADMIN ═══
+function adminPages(){return`
+<div class="pg" id="pg-dash"><div class="ph"><div class="ph-t"><h1>System Dashboard</h1><p>Complete overview of EventHub</p></div><button class="btn-rf" onclick="renderADash()">↻ Refresh</button></div>
+<div class="srow srow-4"><div class="sbox"><div class="si">👥</div><div class="sv" id="a-us" style="color:#c084fc">0</div><div class="sl">Total Users</div></div><div class="sbox"><div class="si">📅</div><div class="sv" id="a-ev" style="color:var(--accent-student)">0</div><div class="sl">Total Events</div></div><div class="sbox"><div class="si">✅</div><div class="sv" id="a-rg" style="color:var(--success)">0</div><div class="sl">Registrations</div></div><div class="sbox"><div class="si">⏳</div><div class="sv" id="a-pe" style="color:var(--warning)">0</div><div class="sl">Pending Approval</div></div></div>
+<div class="tw"><div class="tw-h">📋 Pending Events — Awaiting Approval</div><table><thead><tr><th>Title</th><th>Organizer</th><th>Date</th><th>Category</th><th>Budget</th><th>Actions</th></tr></thead><tbody id="a-pend-tb"></tbody></table></div></div>
+<div class="pg" id="pg-aevents"><div class="ph"><div class="ph-t"><h1>All Events</h1><p>Approve, reject, or delete any event</p></div><button class="btn-rf" onclick="renderAEvents()">↻ Refresh</button></div>
+<div class="ftabs"><button class="fb on" id="fa-all" onclick="setAFilter('all')">All</button><button class="fb" id="fa-pending" onclick="setAFilter('pending')">Pending</button><button class="fb" id="fa-approved" onclick="setAFilter('approved')">Approved</button><button class="fb" id="fa-rejected" onclick="setAFilter('rejected')">Rejected</button></div>
+<div class="tw"><table><thead><tr><th>Title</th><th>Organizer</th><th>Date</th><th>Location</th><th>Category</th><th>Regs</th><th>Budget</th><th>Status</th><th>Actions</th></tr></thead><tbody id="aev-tb"></tbody></table></div></div>
+<div class="pg" id="pg-aregs"><div class="ph"><div class="ph-t"><h1>Student Registrations</h1><p>All sign-ups across every event</p></div><button class="btn-rf" onclick="renderARegs()">↻ Refresh</button></div>
+<div class="tw"><table><thead><tr><th>Student</th><th>Event</th><th>Event Date</th><th>Organizer</th><th>Registered On</th></tr></thead><tbody id="areg-tb"></tbody></table></div></div>
+<div class="pg" id="pg-ausers"><div class="ph"><div class="ph-t"><h1>User Management</h1><p>All registered users</p></div><button class="btn-rf" onclick="renderAUsers()">↻ Refresh</button></div>
+<div class="tw"><table><thead><tr><th>Name</th><th>Username</th><th>Email</th><th>Role</th><th>Status</th></tr></thead><tbody id="aus-tb"></tbody></table></div></div>
+<div class="pg" id="pg-ares"><div class="ph"><div class="ph-t"><h1>Resources &amp; Venues</h1></div><button class="btn-rf" onclick="renderARes()">↻ Refresh</button></div>
+<div class="tw"><div class="tw-h">📦 Resources</div><table><thead><tr><th>Name</th><th>Type</th><th>Qty</th><th>Event</th><th>Added By</th><th>Actions</th></tr></thead><tbody id="ars-tb"></tbody></table></div>
+<div class="tw mt"><div class="tw-h">🙋 Volunteers</div><table><thead><tr><th>Name</th><th>Email</th><th>Event</th><th>Task</th><th>Actions</th></tr></thead><tbody id="avo-tb"></tbody></table></div>
+<div class="tw mt"><div class="tw-h">🏢 Venue Reservations</div><table><thead><tr><th>Venue</th><th>Event</th><th>Date</th><th>Capacity</th><th>Reserved By</th><th>Actions</th></tr></thead><tbody id="avn-tb"></tbody></table></div></div>
+<div class="pg" id="pg-areports"><div class="ph"><div class="ph-t"><h1>Reports &amp; Analytics</h1><p>System-wide statistics</p></div><button class="btn-rf" onclick="renderAReports()">↻ Refresh</button></div>
+<div class="rgrid"><div class="rc-"><h4>Events by Status</h4><div id="rp-status"></div></div><div class="rc-"><h4>Events by Category</h4><div id="rp-cat"></div></div><div class="rc-"><h4>Top by Registrations</h4><div id="rp-top"></div></div><div class="rc-"><h4>User Distribution</h4><div id="rp-users"></div></div><div class="rc-"><h4>Faculty Activity</h4><div id="rp-org"></div></div><div class="rc-"><h4>Recent Feedback</h4><div id="rp-fb"></div></div></div></div>`;}
+function renderADash(){const evs=gd(SK.EV),users=gd(SK.US),regs=gd(SK.RG),pending=evs.filter(e=>e.status==='pending');document.getElementById('a-us').textContent=users.length;document.getElementById('a-ev').textContent=evs.length;document.getElementById('a-rg').textContent=regs.length;document.getElementById('a-pe').textContent=pending.length;const tb=document.getElementById('a-pend-tb');tb.innerHTML=pending.length?pending.map(e=>`<tr><td><strong>${e.title}</strong></td><td>${e.organizerName||e.organizer}</td><td>${e.date}</td><td>${e.category}</td><td>${fmtB(e.budget)}</td><td><button class="bsm bap" onclick="setStatus('${e.id}','approved')">✓ Approve</button><button class="bsm brj" onclick="setStatus('${e.id}','rejected')">✗ Reject</button></td></tr>`).join(''):`<tr><td colspan="6" class="emp">✅ No pending events!</td></tr>`;}
+function setAFilter(f){evFilter=f;document.querySelectorAll('.fb').forEach(b=>b.classList.remove('on'));document.getElementById('fa-'+f)?.classList.add('on');renderAEvents();}
+function renderAEvents(){let evs=gd(SK.EV);if(evFilter!=='all')evs=evs.filter(e=>e.status===evFilter);const tb=document.getElementById('aev-tb');tb.innerHTML=evs.length?evs.map(e=>`<tr><td><strong>${e.title}</strong></td><td>${e.organizerName||e.organizer}</td><td>${e.date}</td><td>${e.location}</td><td>${e.category}</td><td><span class="rc">${regCnt(e.id)}/${e.capacity}</span></td><td>${fmtB(e.budget)}</td><td>${badge(e.status)}</td><td>${e.status==='pending'?`<button class="bsm bap" onclick="setStatus('${e.id}','approved')">Approve</button><button class="bsm brj" onclick="setStatus('${e.id}','rejected')">Reject</button>`:e.status==='approved'?`<button class="bsm brj" onclick="setStatus('${e.id}','rejected')">Revoke</button>`:`<button class="bsm bap" onclick="setStatus('${e.id}','approved')">Re-approve</button>`} <button class="bsm bdl" onclick="delAEvent('${e.id}')">Delete</button></td></tr>`).join(''):`<tr><td colspan="9" class="emp">No events found.</td></tr>`;}
+function setStatus(id,status){const evs=gd(SK.EV),ev=evs.find(e=>e.id===id);if(!ev)return;ev.status=status;sd(SK.EV,evs);toast(`"${ev.title}" ${status}.`,status==='approved'?'ok':'wn');renderADash();renderAEvents();}
+function delAEvent(id){if(!confirm('Delete permanently?'))return;sd(SK.EV,gd(SK.EV).filter(e=>e.id!==id));toast('Deleted.','er');renderAEvents();renderADash();}
+function renderARegs(){const regs=gd(SK.RG),evs=gd(SK.EV),tb=document.getElementById('areg-tb');tb.innerHTML=regs.length?regs.map(r=>{const ev=evs.find(e=>e.id===r.eventId);return`<tr><td>${r.studentName}</td><td>${r.eventTitle}</td><td>${r.eventDate}</td><td>${ev?.organizerName||'—'}</td><td>${(r.registeredAt||'').split('T')[0]}</td></tr>`;}).join(''):`<tr><td colspan="5" class="emp">No registrations yet.</td></tr>`;}
+function renderAUsers(){const users=gd(SK.US),tb=document.getElementById('aus-tb');tb.innerHTML=users.map(u=>`<tr><td><strong>${u.name}</strong></td><td><code>${u.username}</code></td><td>${u.email}</td><td>${roleBadge(u.role)}</td><td><span class="badge b-ap">${u.status||'active'}</span></td></tr>`).join('');}
+function renderARes(){const res=gd(SK.RS),vols=gd(SK.VO),ven=gd(SK.VN);document.getElementById('ars-tb').innerHTML=res.length?res.map(r=>`<tr><td>${r.name}</td><td>${r.type}</td><td>${r.qty}</td><td>${r.eventTitle}</td><td>${r.addedBy}</td><td><button class="bsm bdl" onclick="aDelRes('${r.id}')">Delete</button></td></tr>`).join(''):`<tr><td colspan="6" class="emp">No resources.</td></tr>`;document.getElementById('avo-tb').innerHTML=vols.length?vols.map(v=>`<tr><td>${v.name}</td><td>${v.email}</td><td>${v.eventTitle}</td><td>${v.task}</td><td><button class="bsm bdl" onclick="aDelVol('${v.id}')">Delete</button></td></tr>`).join(''):`<tr><td colspan="5" class="emp">No volunteers.</td></tr>`;document.getElementById('avn-tb').innerHTML=ven.length?ven.map(v=>`<tr><td>${v.name}</td><td>${v.eventTitle}</td><td>${v.date}</td><td>${v.capacity}</td><td>${v.reservedBy}</td><td><button class="bsm bdl" onclick="aDelVen('${v.id}')">Delete</button></td></tr>`).join(''):`<tr><td colspan="6" class="emp">No reservations.</td></tr>`;}
+function aDelRes(id){if(!confirm('Delete?'))return;sd(SK.RS,gd(SK.RS).filter(r=>r.id!==id));toast('Deleted.','er');renderARes();}
+function aDelVol(id){if(!confirm('Delete?'))return;sd(SK.VO,gd(SK.VO).filter(v=>v.id!==id));toast('Deleted.','er');renderARes();}
+function aDelVen(id){if(!confirm('Delete?'))return;sd(SK.VN,gd(SK.VN).filter(v=>v.id!==id));toast('Deleted.','er');renderARes();}
+function renderAReports(){const evs=gd(SK.EV),users=gd(SK.US),regs=gd(SK.RG),fb=gd(SK.FB);const ri=(l,v)=>`<div class="ri"><span>${l}</span><span class="rv">${v}</span></div>`;document.getElementById('rp-status').innerHTML=['pending','approved','rejected'].map(s=>ri(s.charAt(0).toUpperCase()+s.slice(1),evs.filter(e=>e.status===s).length)).join('');const cats=[...new Set(evs.map(e=>e.category))];document.getElementById('rp-cat').innerHTML=cats.length?cats.map(c=>ri(c,evs.filter(e=>e.category===c).length)).join(''):`<div class="ri" style="color:var(--muted)">No events.</div>`;const sorted=[...evs].map(e=>({...e,cnt:regCnt(e.id)})).sort((a,b)=>b.cnt-a.cnt).slice(0,5);document.getElementById('rp-top').innerHTML=sorted.length?sorted.map(e=>`<div class="ri"><span style="max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${e.title}</span><span class="rv">${e.cnt}</span></div>`).join(''):`<div class="ri" style="color:var(--muted)">No data.</div>`;document.getElementById('rp-users').innerHTML=['student','faculty','admin'].map(r=>ri(r.charAt(0).toUpperCase()+r.slice(1),users.filter(u=>u.role===r).length)).join('');const orgMap={};evs.forEach(e=>{const k=e.organizerName||e.organizer;orgMap[k]=(orgMap[k]||0)+1;});document.getElementById('rp-org').innerHTML=Object.keys(orgMap).length?Object.entries(orgMap).sort((a,b)=>b[1]-a[1]).map(([n,c])=>ri(n,c+' event'+(c!==1?'s':''))).join(''):`<div class="ri" style="color:var(--muted)">No events.</div>`;const recent=fb.slice(-5).reverse();document.getElementById('rp-fb').innerHTML=recent.length?recent.map(f=>{const ev=evs.find(e=>e.id===f.eventId);return`<div class="ri"><span>${ev?.title||'—'} ${'⭐'.repeat(f.rating||0)}</span><span style="color:var(--muted);font-size:10px;">${f.date}</span></div>`;}).join(''):`<div class="ri" style="color:var(--muted)">No feedback yet.</div>`;}
+
+// ═══ CALENDAR ═══
+function renderCalTo(lblId,wdId,daysId,dt,evs,hevCls){const yr=dt.getFullYear(),mo=dt.getMonth();document.getElementById(lblId).textContent=dt.toLocaleDateString('en-US',{month:'long',year:'numeric'});document.getElementById(wdId).innerHTML=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].map(d=>`<div class="cdn">${d}</div>`).join('');const first=new Date(yr,mo,1).getDay(),days=new Date(yr,mo+1,0).getDate(),prev=new Date(yr,mo,0).getDate();let html='';for(let i=first-1;i>=0;i--)html+=`<div class="cd other">${prev-i}</div>`;for(let d=1;d<=days;d++){const ds=`${yr}-${String(mo+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;const hasEv=evs.some(e=>e.date===ds);const isToday=new Date().toDateString()===new Date(yr,mo,d).toDateString();let cls='cd';if(isToday)cls+=' today';else if(hasEv)cls+=' '+hevCls;html+=`<div class="${cls}">${d}</div>`;}const rem=42-(first+days);for(let x=1;x<=rem;x++)html+=`<div class="cd other">${x}</div>`;document.getElementById(daysId).innerHTML=html;}
+
+// ═══ INIT ═══
+document.addEventListener('DOMContentLoaded',()=>{
+  seed();
+  document.getElementById('in-pw').onkeydown=e=>{if(e.key==='Enter')doLogin();};
+  document.getElementById('in-un').onkeydown=e=>{if(e.key==='Enter')doLogin();};
+  document.getElementById('reg-pw').onkeydown=e=>{if(e.key==='Enter')doCreateAccount();};
+});
+</script>
+</body>
+</html>
